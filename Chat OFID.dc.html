@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Runtime config (endpoint del WebSocket, etc.). Lo genera deploy.sh en
+     tiempo de despliegue; en local define MODO DEMO si queda vacío. -->
+<script src="./config.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box;}
+    html,body{margin:0;padding:0;height:100%;}
+    body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;}
+    textarea{font-family:inherit;}
+    ::-webkit-scrollbar{width:10px;height:10px;}
+    ::-webkit-scrollbar-thumb{background:var(--border,#ece7e0);border-radius:20px;border:3px solid transparent;background-clip:padding-box;}
+    ::-webkit-scrollbar-track{background:transparent;}
+    @keyframes ofid-dot{0%,60%,100%{transform:translateY(0);opacity:.4;}30%{transform:translateY(-5px);opacity:1;}}
+    @keyframes ofid-in{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+  </style>
+</helmet>
+
+<div style="display:flex; height:100vh; width:100%; overflow:hidden; color:var(--text,#2b2823); background:var(--bg,#f6f3ef); font-size:15px; {{ themeVars }}">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside style="width:288px; flex:none; display:flex; flex-direction:column; background:var(--surface,#ffffff); border-right:1px solid var(--border,#ece7e0);">
+
+    <!-- Brand -->
+    <div style="display:flex; align-items:center; gap:12px; padding:20px 20px 16px;">
+      <div style="width:42px; height:42px; flex:none; border-radius:13px; background:var(--accent,#7C5CFC); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:19px; box-shadow:0 4px 14px var(--accent-glow,rgba(124,92,252,.35));">W</div>
+      <div style="line-height:1.15;">
+        <div style="font-weight:800; font-size:16px; letter-spacing:-.01em;">Banco&nbsp;W</div>
+        <div style="font-size:12px; color:var(--text-dim,#8a8378); font-weight:600;">Asistente OFID</div>
+      </div>
+    </div>
+
+    <!-- New chat -->
+    <div style="padding:4px 16px 14px;">
+      <button onClick="{{ newSession }}" style="width:100%; display:flex; align-items:center; justify-content:center; gap:9px; padding:12px 14px; border:none; cursor:pointer; border-radius:14px; background:var(--accent,#7C5CFC); color:#fff; font-family:inherit; font-weight:700; font-size:14px; box-shadow:0 4px 14px var(--accent-glow,rgba(124,92,252,.35)); transition:transform .12s ease, filter .12s ease;" style-hover="filter:brightness(1.06); transform:translateY(-1px);" style-active="transform:translateY(0);">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Nueva conversación
+      </button>
+    </div>
+
+    <div style="padding:2px 22px 8px; font-size:11px; font-weight:700; letter-spacing:.07em; text-transform:uppercase; color:var(--text-faint,#b3aca1);">Conversaciones</div>
+
+    <!-- Sessions -->
+    <div style="flex:1; overflow-y:auto; padding:0 12px 12px; display:flex; flex-direction:column; gap:3px;">
+      <sc-for list="{{ sessions }}" as="s" hint-placeholder-count="4">
+        <div onClick="{{ s.onSelect }}" style="display:flex; align-items:center; gap:11px; padding:11px 12px; border-radius:13px; cursor:pointer; transition:background .12s ease; {{ s.itemVar }} background:var(--item-bg,transparent);" style-hover="background:var(--item-hover,#f3efe9);">
+          <div style="width:34px; height:34px; flex:none; border-radius:10px; background:var(--chip,#f3efe9); display:flex; align-items:center; justify-content:center; color:var(--text-dim,#8a8378);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div style="flex:1; min-width:0; line-height:1.25;">
+            <div style="font-weight:600; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ s.title }}</div>
+            <div style="font-size:11.5px; color:var(--text-faint,#b3aca1); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ s.preview }}</div>
+          </div>
+          <button onClick="{{ s.onDelete }}" title="Eliminar" style="flex:none; width:26px; height:26px; border:none; background:transparent; border-radius:8px; cursor:pointer; color:var(--text-faint,#b3aca1); display:flex; align-items:center; justify-content:center; transition:background .12s, color .12s;" style-hover="background:var(--danger-soft,#fdecea); color:var(--danger,#e05a4d);">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m2 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+          </button>
+        </div>
+      </sc-for>
+    </div>
+
+    <!-- Profile -->
+    <div style="border-top:1px solid var(--border,#ece7e0); padding:12px; display:flex; align-items:center; gap:11px;">
+      <div style="width:40px; height:40px; flex:none; border-radius:50%; background:linear-gradient(135deg,var(--accent,#7C5CFC),var(--accent-2,#a78bff)); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:15px;">CG</div>
+      <div style="flex:1; min-width:0; line-height:1.25;">
+        <div style="font-weight:700; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Carolina Gómez</div>
+        <div style="display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text-dim,#8a8378); font-weight:600;">
+          <span style="width:7px; height:7px; border-radius:50%; background:#3bbf7a; flex:none;"></span>Operaciones · Banco W
+        </div>
+      </div>
+      <button onClick="{{ toggleTheme }}" title="Cambiar tema" style="flex:none; width:34px; height:34px; border:1px solid var(--border,#ece7e0); background:var(--surface-2,#faf7f3); border-radius:10px; cursor:pointer; color:var(--text-dim,#8a8378); display:flex; align-items:center; justify-content:center; transition:background .12s;" style-hover="background:var(--item-hover,#f3efe9);">
+        <span style="font-size:15px; line-height:1;">{{ themeIcon }}</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main style="flex:1; min-width:0; display:flex; flex-direction:column; background:var(--bg,#f6f3ef);">
+
+    <!-- Header -->
+    <header style="flex:none; display:flex; align-items:center; gap:14px; padding:16px 28px; border-bottom:1px solid var(--border,#ece7e0); background:var(--surface,#ffffff);">
+      <div style="width:38px; height:38px; flex:none; border-radius:12px; background:var(--accent-soft,#efeaff); display:flex; align-items:center; justify-content:center; color:var(--accent,#7C5CFC);">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 0 1 4 4v1h1a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3h1V6a4 4 0 0 1 4-4z"/><circle cx="9" cy="13" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="1.2" fill="currentColor" stroke="none"/></svg>
+      </div>
+      <div style="flex:1; min-width:0; line-height:1.2;">
+        <div style="font-weight:700; font-size:16px; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ activeTitle }}</div>
+        <div style="font-size:12.5px; color:var(--text-dim,#8a8378); font-weight:600;">OFID · Asistente interno</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; padding:7px 13px; border-radius:999px; background:var(--surface-2,#faf7f3); border:1px solid var(--border,#ece7e0); font-size:12.5px; font-weight:600; color:var(--text-dim,#8a8378);">
+        <span style="width:8px; height:8px; border-radius:50%; flex:none; background:{{ statusColor }};"></span>{{ statusText }}
+      </div>
+    </header>
+
+    <!-- Scroll area -->
+    <div id="ofid-scroll" style="flex:1; overflow-y:auto; padding:28px 0;">
+      <div style="max-width:760px; margin:0 auto; padding:0 28px; display:flex; flex-direction:column; gap:20px;">
+
+        <!-- Empty / welcome -->
+        <sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex; flex-direction:column; align-items:center; text-align:center; padding:48px 12px 8px;">
+            <div style="width:68px; height:68px; border-radius:20px; background:var(--accent,#7C5CFC); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:28px; box-shadow:0 10px 30px var(--accent-glow,rgba(124,92,252,.35)); margin-bottom:20px;">W</div>
+            <h1 style="margin:0 0 8px; font-size:25px; font-weight:800; letter-spacing:-.02em;">Hola, soy OFID 👋</h1>
+            <p style="margin:0 0 28px; max-width:440px; color:var(--text-dim,#8a8378); font-size:15px; line-height:1.5; text-wrap:pretty;">Tu asistente interno de Banco W. Pregúntame sobre políticas, procesos y consultas operativas del día a día.</p>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; max-width:560px;">
+              <sc-for list="{{ suggestions }}" as="sg" hint-placeholder-count="4">
+                <button onClick="{{ sg.onClick }}" style="text-align:left; padding:16px 16px; border:1px solid var(--border,#ece7e0); background:var(--surface,#ffffff); border-radius:16px; cursor:pointer; font-family:inherit; transition:border-color .12s, transform .12s, box-shadow .12s;" style-hover="border-color:var(--accent,#7C5CFC); transform:translateY(-2px); box-shadow:0 8px 22px rgba(0,0,0,.06);">
+                  <div style="font-weight:700; font-size:14px; color:var(--text,#2b2823); margin-bottom:3px;">{{ sg.title }}</div>
+                  <div style="font-size:12.5px; color:var(--text-dim,#8a8378); line-height:1.35;">{{ sg.desc }}</div>
+                </button>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
+
+        <!-- Messages -->
+        <sc-for list="{{ messages }}" as="m" hint-placeholder-count="0">
+          <div style="display:flex; width:100%; animation:ofid-in .22s ease both;">
+            <sc-if value="{{ m.isBot }}" hint-placeholder-val="{{ false }}">
+              <div style="display:flex; gap:12px; max-width:82%; margin-right:auto;">
+                <div style="width:34px; height:34px; flex:none; border-radius:10px; background:var(--accent-soft,#efeaff); display:flex; align-items:center; justify-content:center; color:var(--accent,#7C5CFC); font-weight:800; font-size:13px;">W</div>
+                <div style="background:var(--bot-bubble,#ffffff); border:1px solid var(--border,#ece7e0); padding:13px 16px; border-radius:4px 16px 16px 16px; line-height:1.55; font-size:14.5px; white-space:pre-wrap; word-break:break-word;">{{ m.text }}</div>
+              </div>
+            </sc-if>
+            <sc-if value="{{ m.isUser }}" hint-placeholder-val="{{ false }}">
+              <div style="margin-left:auto; max-width:75%; background:var(--accent,#7C5CFC); color:#fff; padding:13px 16px; border-radius:16px 16px 4px 16px; line-height:1.55; font-size:14.5px; white-space:pre-wrap; word-break:break-word; box-shadow:0 4px 14px var(--accent-glow,rgba(124,92,252,.3));">{{ m.text }}</div>
+            </sc-if>
+          </div>
+        </sc-for>
+
+        <!-- Typing -->
+        <sc-if value="{{ isTyping }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex; gap:12px; margin-right:auto;">
+            <div style="width:34px; height:34px; flex:none; border-radius:10px; background:var(--accent-soft,#efeaff); display:flex; align-items:center; justify-content:center; color:var(--accent,#7C5CFC); font-weight:800; font-size:13px;">W</div>
+            <div style="background:var(--bot-bubble,#ffffff); border:1px solid var(--border,#ece7e0); padding:16px 18px; border-radius:4px 16px 16px 16px; display:flex; gap:5px; align-items:center;">
+              <span style="width:7px; height:7px; border-radius:50%; background:var(--text-dim,#8a8378); animation:ofid-dot 1.2s infinite;"></span>
+              <span style="width:7px; height:7px; border-radius:50%; background:var(--text-dim,#8a8378); animation:ofid-dot 1.2s infinite .2s;"></span>
+              <span style="width:7px; height:7px; border-radius:50%; background:var(--text-dim,#8a8378); animation:ofid-dot 1.2s infinite .4s;"></span>
+            </div>
+          </div>
+        </sc-if>
+
+      </div>
+    </div>
+
+    <!-- Composer -->
+    <div style="flex:none; padding:14px 28px 22px; background:var(--bg,#f6f3ef);">
+      <div style="max-width:760px; margin:0 auto;">
+        <div style="display:flex; align-items:flex-end; gap:10px; background:var(--surface,#ffffff); border:1.5px solid var(--border,#ece7e0); border-radius:20px; padding:8px 8px 8px 18px; box-shadow:0 4px 18px rgba(0,0,0,.04); transition:border-color .15s;" style-focus-within="border-color:var(--accent,#7C5CFC);">
+          <textarea value="{{ draft }}" onInput="{{ onDraft }}" onKeyDown="{{ onKey }}" rows="1" placeholder="Escribe tu consulta a OFID…" style="flex:1; border:none; outline:none; resize:none; background:transparent; color:var(--text,#2b2823); font-size:15px; line-height:1.5; padding:8px 0; max-height:160px; overflow-y:auto;"></textarea>
+          <button onClick="{{ send }}" disabled="{{ sendDisabled }}" title="{{ sendTitle }}" style="flex:none; width:42px; height:42px; border:none; cursor:{{ sendCursor }}; opacity:{{ sendOpacity }}; border-radius:13px; background:var(--accent,#7C5CFC); color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px var(--accent-glow,rgba(124,92,252,.35)); transition:filter .12s, transform .12s, opacity .12s;" style-hover="filter:brightness(1.07); transform:translateY(-1px);" style-active="transform:translateY(0);">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>
+          </button>
+        </div>
+        <div style="text-align:center; margin-top:10px; font-size:11.5px; color:var(--text-faint,#b3aca1);">OFID puede cometer errores. Verifica la información sensible. · <span style="font-family:'JetBrains Mono',monospace;">{{ backendNote }}</span></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  constructor(props){
+    super(props);
+
+    // ====================================================================
+    //  CONEXIÓN AL BACKEND DE IA (AWS API Gateway WebSocket)
+    //  La configuración se inyecta en tiempo de despliegue vía config.js
+    //  (window.OFID_CONFIG). Mientras el endpoint esté vacío, la app
+    //  responde en MODO DEMO (eco simulado).
+    //
+    //    window.OFID_CONFIG = {
+    //      wsEndpoint: "wss://xxxx.execute-api.us-east-1.amazonaws.com/<stage>",
+    //      modelName:  "amazon.nova-pro-v1:0",
+    //      streaming:  true,
+    //    };
+    // ====================================================================
+    const cfg = (typeof window !== 'undefined' && window.OFID_CONFIG) || {};
+    this.WS_ENDPOINT = cfg.wsEndpoint || "";
+    this.AGENTCORE_RUNTIME_ARN = cfg.agentcoreRuntimeArn || "";
+    this.MODEL_NAME  = cfg.modelName  || "amazon.nova-pro-v1:0";
+    this.STREAMING   = cfg.streaming !== undefined ? !!cfg.streaming : true;
+
+    // Cola de salida para mensajes emitidos antes de que abra el socket, y
+    // estado de reconexión / acumulación de tokens en streaming.
+    this._outbox = [];
+    this._streaming = {};      // { [sessionId]: messageId } durante el stream
+    this._reconnectAttempts = 0;
+    this._closing = false;
+
+    // Cada sesión usa un sessionId UUID generado en el frontend; es el mismo
+    // identificador que viaja al backend en data.sessionId.
+    const s1 = this.uuid(), s2 = this.uuid(), s3 = this.uuid();
+    this.state = {
+      theme: 'light',
+      connection: 'connecting', // connecting | reconnecting | online | offline | demo
+      draft: '',
+      typing: {},               // { [sessionId]: true } -> indicador por sesión
+      activeId: s1,
+      sessions: [
+        { id:s1, title:'Política de crédito vigente', messages:[
+            { id:'m1', role:'user', text:'¿Cuál es el monto máximo para microcrédito en este trimestre?' },
+            { id:'m2', role:'bot',  text:'Para el trimestre vigente, el monto máximo de microcrédito es de 25 SMMLV por cliente, sujeto a evaluación de capacidad de pago.\n\n¿Quieres que te muestre los requisitos de respaldo asociados?' },
+        ]},
+        { id:s2, title:'Apertura de cuenta de ahorros', messages:[
+            { id:'m3', role:'user', text:'Resúmeme los documentos para abrir una cuenta de ahorros.' },
+            { id:'m4', role:'bot',  text:'Documentos requeridos:\n• Cédula original vigente\n• Comprobante de domicilio (< 3 meses)\n• Declaración de origen de fondos\n\n¿Necesitas el flujo para personas jurídicas?' },
+        ]},
+        { id:s3, title:'Reporte de novedades TI', messages:[], },
+      ],
+    };
+    this._mockIdx = 0;
+  }
+
+  // Genera un sessionId UUID v4 (nativo en contexto seguro; fallback si no).
+  uuid(){
+    if(typeof crypto !== 'undefined' && crypto.randomUUID){ return crypto.randomUUID(); }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random()*16|0, v = c==='x' ? r : (r&0x3|0x8);
+      return v.toString(16);
+    });
+  }
+
+  componentDidMount(){ this.connectBackend(); }
+  componentWillUnmount(){
+    this._closing = true;
+    if(this._reconnectTimer){ clearTimeout(this._reconnectTimer); }
+    if(this.ws){ try{ this.ws.close(); }catch(e){} }
+  }
+
+  // ---- Backend (WebSocket) -------------------------------------------
+  //  Contrato con la infraestructura OFID (API Gateway WebSocket):
+  //    salida  → { action:'run', modelInterface:'langchain',
+  //                data:{ text, sessionId, modelKwargs:{ streaming } } }
+  //    entrada → { action:'llm_new_token', data:{ token:{ value } } }   (stream)
+  //              { action:'final_response', data:{ content } }          (final)
+  //              { action:'error',          data:{ content } }
+  connectBackend(){
+    if(!this.WS_ENDPOINT){ this.setState({ connection:'demo' }); return; }
+    // Distingue el primer intento ("Conectando…") de los reintentos tras una
+    // caída ("Reconectando…").
+    this.setState({ connection: this._reconnectAttempts > 0 ? 'reconnecting' : 'connecting' });
+    try{
+      this.ws = new WebSocket(this.WS_ENDPOINT);
+      this.ws.onopen = () => {
+        this._reconnectAttempts = 0;
+        this.setState({ connection:'online' });
+        this.flushOutbox();
+      };
+      this.ws.onclose = () => {
+        this.setState({ connection:'offline' });
+        if(!this._closing) this.scheduleReconnect();
+      };
+      this.ws.onerror = () => { this.setState({ connection:'offline' }); };
+      this.ws.onmessage = (ev) => {
+        let msg;
+        try{ msg = JSON.parse(ev.data); }catch(e){ return; }
+        this.handleBackendEvent(msg);
+      };
+    }catch(e){ this.setState({ connection:'offline' }); this.scheduleReconnect(); }
+  }
+
+  scheduleReconnect(){
+    if(this._closing || !this.WS_ENDPOINT) return;
+    this.setState({ connection:'reconnecting' }); // mostrar reconexión durante el backoff
+    const delay = Math.min(15000, 1000 * Math.pow(2, this._reconnectAttempts++));
+    if(this._reconnectTimer) clearTimeout(this._reconnectTimer);
+    this._reconnectTimer = setTimeout(() => this.connectBackend(), delay);
+  }
+
+  flushOutbox(){
+    if(!this.ws || this.ws.readyState !== 1) return;
+    while(this._outbox.length){ this.ws.send(this._outbox.shift()); }
+  }
+
+  sendToBackend(sessionId, prompt){
+    if(!this.WS_ENDPOINT){ this.mockReply(sessionId, prompt); return; } // MODO DEMO
+    const data = { text: prompt, sessionId: sessionId };
+    if(this.STREAMING) data.modelKwargs = { streaming: true };
+    const payload = { action: 'run', modelInterface: 'langchain', data };
+    if(this.AGENTCORE_RUNTIME_ARN) payload.agentcoreRuntimeArn = this.AGENTCORE_RUNTIME_ARN;
+    const raw = JSON.stringify(payload);
+    if(this.ws && this.ws.readyState === 1){
+      this.ws.send(raw);
+    }else{
+      // Socket aún no abierto (o caído): encolar y asegurar (re)conexión.
+      this._outbox.push(raw);
+      if(!this.ws || this.ws.readyState === 3) this.connectBackend();
+    }
+  }
+
+  // Despacha cada mensaje entrante del backend según su `action`.
+  handleBackendEvent(msg){
+    if(!msg || typeof msg !== 'object') return;
+    const data = msg.data || {};
+    const sessionId = data.sessionId || this.state.activeId;
+    switch(msg.action){
+      case 'llm_new_token':
+        this.appendToken(sessionId, data.token && data.token.value || '');
+        break;
+      case 'final_response':
+        this.finalizeResponse(sessionId, data.content || '');
+        break;
+      case 'error':
+        this.setTyping(sessionId, false);
+        delete this._streaming[sessionId];
+        this.pushMessage(sessionId, { role:'bot', text: data.content || 'Ocurrió un error procesando tu consulta. Inténtalo de nuevo.' });
+        break;
+      case 'heartbeat':
+      default:
+        break; // ignorar heartbeats y acciones desconocidas
+    }
+  }
+
+  // Acumula tokens de streaming en una única burbuja por sesión.
+  appendToken(sessionId, value){
+    if(!value) return;
+    this.setTyping(sessionId, false);
+    const id = this._streaming[sessionId];
+    if(!id){
+      const newId = 'x'+Date.now()+Math.random().toString(36).slice(2,6);
+      this._streaming[sessionId] = newId;
+      this.updateSession(sessionId, x => ({ ...x, messages:[...x.messages, { id:newId, role:'bot', text:value }] }));
+    }else{
+      this.updateSession(sessionId, x => ({ ...x, messages: x.messages.map(m => m.id===id ? { ...m, text:m.text+value } : m) }));
+    }
+  }
+
+  // Cierra el turno: usa el contenido final (autoritativo) si llega.
+  finalizeResponse(sessionId, content){
+    this.setTyping(sessionId, false);
+    const id = this._streaming[sessionId];
+    if(id){
+      if(content){
+        this.updateSession(sessionId, x => ({ ...x, messages: x.messages.map(m => m.id===id ? { ...m, text:content } : m) }));
+      }
+      delete this._streaming[sessionId];
+    }else if(content){
+      this.pushMessage(sessionId, { role:'bot', text: content });
+    }
+  }
+
+  receiveFromBackend(sessionId, text){
+    this.setTyping(sessionId, false);
+    this.pushMessage(sessionId, { role:'bot', text });
+  }
+
+  mockReply(sessionId, prompt){
+    const replies = [
+      'Recibí tu consulta. Cuando conectes el backend de IA en AWS, esta respuesta vendrá del modelo en tiempo real vía WebSocket.\n\nPor ahora estoy en modo demo.',
+      'Entendido. Estoy operando como marcador de posición: el endpoint de AWS aún no está configurado, así que esta es una respuesta simulada.',
+      'Anotado. Una vez integres tu Lambda/Bedrock por API Gateway WebSocket, responderé con datos reales de Banco W.',
+    ];
+    const text = replies[this._mockIdx % replies.length];
+    this._mockIdx++;
+    setTimeout(() => this.receiveFromBackend(sessionId, text), 850 + Math.random()*500);
+  }
+
+  // ---- State helpers --------------------------------------------------
+  updateSession(id, fn){
+    this.setState(s => ({ sessions: s.sessions.map(x => x.id===id ? fn(x) : x) }));
+  }
+  pushMessage(id, msg){
+    const full = { id:'x'+Date.now()+Math.random().toString(36).slice(2,6), ...msg };
+    this.updateSession(id, x => {
+      const messages = [...x.messages, full];
+      let title = x.title;
+      if(msg.role==='user' && x.messages.filter(m=>m.role==='user').length===0){
+        title = msg.text.slice(0,38) + (msg.text.length>38?'…':'');
+      }
+      return { ...x, messages, title };
+    });
+  }
+  setTyping(id, on){
+    this.setState(s => ({ typing: { ...s.typing, [id]: on } }));
+  }
+
+  // ---- Actions --------------------------------------------------------
+  // Listo para enviar solo si hay backend operativo (conectado) o modo demo.
+  isReady(){ const c = this.state.connection; return c === 'online' || c === 'demo'; }
+
+  send = () => {
+    const text = (this.state.draft || '').trim();
+    if(!text || !this.isReady()) return;
+    const id = this.state.activeId;
+    this.pushMessage(id, { role:'user', text });
+    this.setState({ draft:'' });
+    this.setTyping(id, true);
+    this.sendToBackend(id, text);
+  };
+  quickSend = (text) => {
+    if(!this.isReady()) return;
+    const id = this.state.activeId;
+    this.pushMessage(id, { role:'user', text });
+    this.setTyping(id, true);
+    this.sendToBackend(id, text);
+  };
+  onDraft = (e) => this.setState({ draft: e.target.value });
+  onKey = (e) => { if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); this.send(); } };
+
+  newSession = () => {
+    const id = this.uuid();
+    this.setState(s => ({ sessions:[{ id, title:'Nueva conversación', messages:[] }, ...s.sessions], activeId:id, draft:'' }));
+  };
+  selectSession = (id) => this.setState({ activeId:id, draft:'' });
+  deleteSession = (id, e) => {
+    if(e && e.stopPropagation) e.stopPropagation();
+    this.setState(s => {
+      const sessions = s.sessions.filter(x => x.id!==id);
+      let activeId = s.activeId;
+      if(activeId===id) activeId = sessions[0] ? sessions[0].id : null;
+      if(sessions.length===0){
+        const nid=this.uuid();
+        return { sessions:[{ id:nid, title:'Nueva conversación', messages:[] }], activeId:nid };
+      }
+      return { sessions, activeId };
+    });
+  };
+  toggleTheme = () => this.setState(s => ({ theme: s.theme==='light' ? 'dark' : 'light' }));
+
+  // ---- Scroll to latest ----------------------------------------------
+  componentDidUpdate(){
+    const el = document.getElementById('ofid-scroll');
+    if(el) el.scrollTop = el.scrollHeight;
+  }
+
+  // ---- Render ---------------------------------------------------------
+  renderVals(){
+    const s = this.state;
+    const active = s.sessions.find(x => x.id===s.activeId) || s.sessions[0] || { messages:[], title:'' };
+    const isDark = s.theme==='dark';
+
+    const light = {
+      '--bg':'#f4f1ec','--surface':'#ffffff','--surface-2':'#faf7f3',
+      '--text':'#2b2823','--text-dim':'#8a8378','--text-faint':'#b3aca1',
+      '--border':'#ece7e0','--item-hover':'#f3efe9','--chip':'#f3efe9',
+      '--accent':'#7C5CFC','--accent-2':'#a78bff','--accent-soft':'#efeaff',
+      '--accent-glow':'rgba(124,92,252,.32)','--bot-bubble':'#ffffff',
+      '--danger':'#e05a4d','--danger-soft':'#fdecea',
+    };
+    const dark = {
+      '--bg':'#181513','--surface':'#211e1c','--surface-2':'#2a2725',
+      '--text':'#f0ece6','--text-dim':'#a39d93','--text-faint':'#736d64',
+      '--border':'#322e2b','--item-hover':'#2a2725','--chip':'#2a2725',
+      '--accent':'#9b82ff','--accent-2':'#b8a4ff','--accent-soft':'#2c2544',
+      '--accent-glow':'rgba(155,130,255,.28)','--bot-bubble':'#2a2725',
+      '--danger':'#f08077','--danger-soft':'#3a2522',
+    };
+    const pal = isDark ? dark : light;
+    const themeVars = Object.entries(pal).map(([k,v]) => k+':'+v).join(';') + ';';
+
+    const sessions = s.sessions.map(x => {
+      const lastBot = [...x.messages].reverse().find(m=>m.role==='bot');
+      const last = x.messages[x.messages.length-1];
+      const preview = last ? last.text.replace(/\n/g,' ') : 'Sin mensajes aún';
+      const isActive = x.id===s.activeId;
+      return {
+        id:x.id, title:x.title, preview,
+        onSelect: () => this.selectSession(x.id),
+        onDelete: (e) => this.deleteSession(x.id, e),
+        itemVar: '--item-bg:' + (isActive ? (isDark?'#2c2544':'#efeaff') : 'transparent') + ';',
+      };
+    });
+
+    const messages = active.messages.map(m => ({
+      id:m.id, text:m.text, isUser:m.role==='user', isBot:m.role==='bot',
+    }));
+
+    const statusMap = {
+      connecting:  { text:'Conectando…',     color:'#e0a93d' },
+      reconnecting:{ text:'Reconectando…',   color:'#e0a93d' },
+      online:      { text:'Conectado a IA',  color:'#3bbf7a' },
+      offline:     { text:'Sin conexión',    color:'#e05a4d' },
+      demo:        { text:'Modo demo',       color:'#9b82ff' },
+    };
+    const st = statusMap[s.connection] || statusMap.demo;
+    const canSend = this.isReady();
+
+    return {
+      themeVars,
+      themeIcon: isDark ? '☀' : '☾',
+      sessions,
+      messages,
+      isEmpty: active.messages.length===0,
+      isTyping: !!s.typing[s.activeId],
+      draft: s.draft,
+      activeTitle: active.title || 'Nueva conversación',
+      statusText: st.text,
+      statusColor: st.color,
+      canSend,
+      sendDisabled: !canSend,
+      sendCursor: canSend ? 'pointer' : 'not-allowed',
+      sendOpacity: canSend ? '1' : '.45',
+      sendTitle: canSend ? 'Enviar' : st.text,
+      backendNote: this.WS_ENDPOINT ? 'AWS WebSocket configurado' : 'backend AWS no configurado',
+      newSession: this.newSession,
+      toggleTheme: this.toggleTheme,
+      send: this.send,
+      onDraft: this.onDraft,
+      onKey: this.onKey,
+      suggestions: [
+        { title:'Resumir una política', desc:'Pídeme un resumen de un documento normativo.', onClick:()=>this.quickSend('Resúmeme la política de crédito vigente en 3 puntos.') },
+        { title:'Consultar un proceso',  desc:'Pasos de un procedimiento operativo interno.',  onClick:()=>this.quickSend('¿Cuáles son los pasos para el cierre de caja diario?') },
+        { title:'Redactar un correo',    desc:'Borrador profesional para clientes o equipo.',  onClick:()=>this.quickSend('Redacta un correo recordando los requisitos de apertura de cuenta.') },
+        { title:'Calcular una cuota',    desc:'Estimaciones rápidas de productos de crédito.',  onClick:()=>this.quickSend('Calcula la cuota mensual de un crédito de 5.000.000 a 24 meses.') },
+      ],
+    };
+  }
+}
+</script>
+</body>
+</html>
